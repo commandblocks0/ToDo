@@ -20,7 +20,16 @@
 		<div class="todos-wrapper"></div>
 	</main>
 
-	<button class="auth-button hidden">
+	<button class="open-menu-btn" popovertarget="menu-container">
+		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px" fill="#e3e3e3"><path d="M3,18V16H21v2H3Zm0-5V11H21v2H3ZM3,8V6H21V8H3Z"/></svg>
+	</button>
+
+	<div class="menu-container" id="menu-container" popover="auto">
+		<button class="open-delete-history-btn" popovertarget="delete-history-wrapper">Delete history</button>
+		<button class="auth-btn">Sign-in</button>
+	</div>
+
+	<button class="auth-button hidden" hidden>
 		<svg class="login" xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px"
 			fill="#e3e3e3">
 			<path
@@ -69,9 +78,14 @@
 		</div>
 	</div>
 
+	<div id="delete-history-wrapper" class="delete-history-wrapper" popover="auto">
+		<div>Delete history</div>
+		<div class="delete-history-container"></div>
+	</div>
+
 	<template class="todo-template">
 		<div class="todo">
-			<button class="reorder">
+			<button class="reorder" tabindex="-1">
 				<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px"
 					fill="#e3e3e3">
 					<path

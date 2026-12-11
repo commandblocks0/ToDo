@@ -4,13 +4,14 @@ import { doc, getDoc, setDoc, getFirestore } from "https://www.gstatic.com/fireb
 
 const todos = JSON.parse(localStorage.getItem("todos")) || [];
 const changes = JSON.parse(localStorage.getItem("changes")) || {};
+const deletedTodos = ( JSON.parse(localStorage.getItem("deletedTodos")) || [] ).filter(i => {
+    const deletedTime = Date.now() - i.timestamp;
+    return deletedTime <= 1000 * 60 * 60 * 24;
+});
+localStorage.setItem("deletedTodos", JSON.stringify(deletedTodos));
 
-const addTopBtn = document.querySelector(".add-top");
-const addBottomBtn = document.querySelector(".add-bottom");
 const todosWrapper = document.querySelector(".todos-wrapper");
-const authButton = document.querySelector(".auth-button");
-const loginIndicator = authButton.querySelector(".login");
-const logoutIndicator = authButton.querySelector(".logout");
+const authButton = document.querySelector(".auth-btn");
 const contextMenu = document.querySelector("#contextmenu");
 
 const firebaseConfig = {
@@ -51,15 +52,13 @@ try {
             userId = user.uid;
             lastUserId = userId;
             localStorage.setItem("lastUserId", userId);
-            loginIndicator.classList.add("hidden");
-            logoutIndicator.classList.remove("hidden");
+            authButton.textContent = "Sign-out"
             sync().then(() => {
                 load(true);
             });
         } else {
             userId = null;
-            loginIndicator.classList.remove("hidden");
-            logoutIndicator.classList.add("hidden");
+            authButton.textContent = "Sign-in"
         }
     })
 } catch (error) { }
@@ -73,6 +72,28 @@ authButton.addEventListener("click", () => {
         signInWithPopup(auth, provider)
     }
 });
+
+function deleteTodo(id) {
+    const idx = todos.findIndex(i => i.id === id)
+
+    if (!todos[idx]) return
+    if (!confirm("Remove?: "+todos[idx].text)) return
+
+    deletedTodos.unshift({
+        text: todos[idx].text,
+        timestamp: Date.now(),
+    })
+
+    todos.splice(idx, 1)
+
+    if (lastUserId) {
+        if (!changes[lastUserId]) changes[lastUserId] = []
+        changes[lastUserId].push({ type: "remove", id })
+    }
+
+    save()
+    load()
+}
 
 function load(anim = false) {
     if (dragState.active) {
@@ -94,15 +115,7 @@ function load(anim = false) {
         enableDragByHandle(todo, reorderBtn);
 
         todo.querySelector(".remove").addEventListener("click", () => {
-            if (!confirm("Are you sure?")) return;
-            const id = todos[i].id;
-            todos.splice(i, 1);
-            if (lastUserId) {
-                if (!changes[lastUserId]) changes[lastUserId] = [];
-                changes[lastUserId].push({ type: "remove", id });
-            }
-            save();
-            load();
+            deleteTodo(todos[i].id)
         });
 
         let startX = null;
@@ -134,33 +147,11 @@ function load(anim = false) {
             startX = null;
 
             if (Math.abs(distance) > 200) {
-                if (!confirm("Are you sure?")) {
-                    todo.style.transform = "";
-                    todo.style.opacity = "";
-                    return;
-                }
-
-                const id = todo.dataset.id;
-                const index = todos.findIndex(item => item.id === id);
-
-                if (index !== -1) {
-                    todos.splice(index, 1);
-
-                    if (lastUserId) {
-                        if (!changes[lastUserId]) changes[lastUserId] = [];
-                        changes[lastUserId].push({
-                            type: "remove",
-                            id
-                        });
-                    }
-
-                    save();
-                    load();
-                }
-            } else {
-                todo.style.transform = "";
-                todo.style.opacity = "";
+                deleteTodo(todos[i].id)
             }
+
+            todo.style.transform = "";
+            todo.style.opacity = "";
         });
 
         todo.addEventListener("pointercancel", () => {
@@ -256,6 +247,7 @@ function isTodoVisibleInWrapper(todo) {
 function save() {
     localStorage.setItem("todos", JSON.stringify(todos));
     localStorage.setItem("changes", JSON.stringify(changes));
+    localStorage.setItem("deletedTodos", JSON.stringify(deletedTodos));
     sync();
 }
 
@@ -620,6 +612,38 @@ document.addEventListener("pointerdown", (e) => {
         contextMenu.hidePopover();
     }
 });
+
+//Delete history
+document.querySelector(".open-delete-history-btn").addEventListener("click",()=>{
+    const deleteHistoryContainer = document.querySelector(".delete-history-container");
+    deleteHistoryContainer.innerHTML = deletedTodos.length>0 ? "" : "(EMPTY)"
+
+    deletedTodos.forEach(item => {
+        const itemEl = document.createElement("div")
+        itemEl.className = "item"
+
+        const textTextEL = document.createElement("div")
+        textTextEL.className = "text"
+        textTextEL.textContent = item.text
+
+        const restoreBtnEl = document.createElement("button")
+        restoreBtnEl.className = "restore"
+        restoreBtnEl.textContent = "Restore"
+
+        restoreBtnEl.onclick = () => {
+            itemEl.remove()
+            todos.unshift(item)
+            deletedTodos.splice(deletedTodos.indexOf(item), 1)
+            save()
+            load()
+            document.querySelector(".delete-history-wrapper").hidePopover()
+        }
+
+        deleteHistoryContainer.appendChild(itemEl)
+        itemEl.appendChild(textTextEL)
+        itemEl.appendChild(restoreBtnEl)
+    })
+})
 
 window.visualViewport.addEventListener('resize', () => {
     const vh = window.visualViewport.height;
